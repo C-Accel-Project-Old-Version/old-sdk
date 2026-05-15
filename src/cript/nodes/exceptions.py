@@ -1,7 +1,20 @@
 from abc import ABC, abstractmethod
 from typing import List
 
-from cript.exceptions import CRIPTException
+from cript.exceptions import CRIPTException, CRIPTWarning
+
+
+class CRIPTUUIDException(CRIPTException):
+    def __init__(self, uuid: str, old_type: str, new_type: str):
+        self.uuid = uuid
+        self.old_type = old_type
+        self.new_type = new_type
+
+    def __str__(self) -> str:
+        return_msg = f"UUID collision error. A new node with UUID {self.uuid} is created of type {self.new_type},"
+        return_msg += f" but a node with the same UUID exists already as type {self.old_type}."
+        return_msg += " Please report the error on https://github.com/C-Accel-CRIPT/Python-SDK/issues , thank you."
+        return return_msg
 
 
 class CRIPTNodeSchemaError(CRIPTException):
@@ -51,6 +64,19 @@ class CRIPTNodeSchemaError(CRIPTException):
         error_message: str = f"JSON database schema validation for node {self.node_type} failed."
         error_message += f"Error: {self.json_schema_validation_error}"
 
+        return error_message
+
+
+class CRIPTMaterialIdentifierWarning(CRIPTWarning):
+    """Every material node needs to have at least one identifier set."""
+
+    def __init__(self, material_node):
+        self.material_node = material_node
+
+    def __str__(self) -> str:
+        error_message = "Every Material node needs at least one identifier from "
+        error_message += " [ 'amino_acid', 'bigsmiles', 'chem_formula', 'chem_repeat', 'chemical_id', 'inchi', 'lot_number', 'names', 'pubchem_cid', 'smiles','vendor'] set."
+        error_message += f" This node {self.material_node} has none set."
         return error_message
 
 
@@ -311,14 +337,14 @@ class CRIPTExtraJsonAttributes(CRIPTException):
         )
 
 
-class CRIPTOrphanedNodesError(CRIPTException, ABC):
+class CRIPTOrphanedNodesWarning(CRIPTWarning, ABC):
     """
     ## Definition
     This error is raised when a child node is not attached to the
     appropriate parent node. For example, all material nodes used
     within a project must belong to the project inventory or are explicitly listed as material of that project.
     If there is a material node that is used within a project but not a part of the
-    inventory and the validation code finds it then it raises an `CRIPTOrphanedNodeError`
+    inventory and the validation code finds it then it raises an `CRIPTOrphanedNodeWarning`
 
     ## Troubleshooting
     Fixing this is simple and easy, just take the node that CRIPT Python SDK
@@ -337,10 +363,10 @@ class CRIPTOrphanedNodesError(CRIPTException, ABC):
         pass
 
 
-class CRIPTOrphanedMaterialError(CRIPTOrphanedNodesError):
+class CRIPTOrphanedMaterialWarning(CRIPTOrphanedNodesWarning):
     """
     ## Definition
-    CRIPTOrphanedNodesError, but specific for orphaned materials.
+    CRIPTOrphanedNodesWarning, but specific for orphaned materials.
 
     ## Troubleshooting
     Handle this error by adding the orphaned materials into the parent project or its inventories.
@@ -357,10 +383,10 @@ class CRIPTOrphanedMaterialError(CRIPTOrphanedNodesError):
         return ret_string
 
 
-class CRIPTOrphanedExperimentError(CRIPTOrphanedNodesError):
+class CRIPTOrphanedExperimentWarning(CRIPTOrphanedNodesWarning):
     """
     ## Definition
-    CRIPTOrphanedNodesError, but specific for orphaned nodes that should be listed in one of the experiments.
+    CRIPTOrphanedNodesWarning, but specific for orphaned nodes that should be listed in one of the experiments.
 
     ## Troubleshooting
     Handle this error by adding the orphaned node into one the parent project's experiments.
@@ -378,31 +404,10 @@ class CRIPTOrphanedExperimentError(CRIPTOrphanedNodesError):
         return ret_string
 
 
-def get_orphaned_experiment_exception(orphaned_node):
-    """
-    Return the correct specific Exception based in the orphaned node type for nodes not correctly listed in experiment.
-    """
-    from cript.nodes.primary_nodes.computation import Computation
-    from cript.nodes.primary_nodes.computation_process import ComputationProcess
-    from cript.nodes.primary_nodes.data import Data
-    from cript.nodes.primary_nodes.process import Process
-
-    if isinstance(orphaned_node, Data):
-        return CRIPTOrphanedDataError(orphaned_node)
-    if isinstance(orphaned_node, Process):
-        return CRIPTOrphanedProcessError(orphaned_node)
-    if isinstance(orphaned_node, Computation):
-        return CRIPTOrphanedComputationError(orphaned_node)
-    if isinstance(orphaned_node, ComputationProcess):
-        return CRIPTOrphanedComputationalProcessError(orphaned_node)
-    # Base case raise the parent exception. TODO add bug warning.
-    return CRIPTOrphanedExperimentError(orphaned_node)
-
-
-class CRIPTOrphanedDataError(CRIPTOrphanedExperimentError):
+class CRIPTOrphanedDataWarning(CRIPTOrphanedExperimentWarning):
     """
     ## Definition
-    CRIPTOrphanedExperimentError, but specific for orphaned Data node that should be listed in one of the experiments.
+    CRIPTOrphanedExperimentWarning, but specific for orphaned Data node that should be listed in one of the experiments.
 
     ## Troubleshooting
     Handle this error by adding the orphaned node into one the parent project's experiments `data` attribute.
@@ -412,10 +417,10 @@ class CRIPTOrphanedDataError(CRIPTOrphanedExperimentError):
         super().__init__(orphaned_node)
 
 
-class CRIPTOrphanedProcessError(CRIPTOrphanedExperimentError):
+class CRIPTOrphanedProcessWarning(CRIPTOrphanedExperimentWarning):
     """
     ## Definition
-    CRIPTOrphanedExperimentError, but specific for orphaned Process node that should be
+    CRIPTOrphanedExperimentWarning, but specific for orphaned Process node that should be
     listed in one of the experiments.
 
     ## Troubleshooting
@@ -427,10 +432,10 @@ class CRIPTOrphanedProcessError(CRIPTOrphanedExperimentError):
         super().__init__(orphaned_node)
 
 
-class CRIPTOrphanedComputationError(CRIPTOrphanedExperimentError):
+class CRIPTOrphanedComputationWarning(CRIPTOrphanedExperimentWarning):
     """
     ## Definition
-    CRIPTOrphanedExperimentError, but specific for orphaned Computation node that should be
+    CRIPTOrphanedExperimentWarning, but specific for orphaned Computation node that should be
     listed in one of the experiments.
 
     ## Troubleshooting
@@ -442,10 +447,10 @@ class CRIPTOrphanedComputationError(CRIPTOrphanedExperimentError):
         super().__init__(orphaned_node)
 
 
-class CRIPTOrphanedComputationalProcessError(CRIPTOrphanedExperimentError):
+class CRIPTOrphanedComputationalProcessWarning(CRIPTOrphanedExperimentWarning):
     """
     ## Definition
-    CRIPTOrphanedExperimentError, but specific for orphaned ComputationalProcess
+    CRIPTOrphanedExperimentWarning, but specific for orphaned ComputationalProcess
     node that should be listed in one of the experiments.
 
     ## Troubleshooting

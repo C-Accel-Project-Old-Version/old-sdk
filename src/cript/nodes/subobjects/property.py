@@ -10,6 +10,7 @@ from cript.nodes.primary_nodes.material import Material
 from cript.nodes.primary_nodes.process import Process
 from cript.nodes.subobjects.citation import Citation
 from cript.nodes.subobjects.condition import Condition
+from cript.nodes.util.json import UIDProxy
 from cript.nodes.uuid_base import UUIDBaseNode
 
 
@@ -23,7 +24,7 @@ class Property(UUIDBaseNode):
     ## Attributes
     | attribute          | type              | example                                 | description                                                                  | required | vocab |
     |--------------------|-------------------|-----------------------------------------|------------------------------------------------------------------------------|----------|-------|
-    | key                | str               | modulus_shear                           | type of property                                                             | True     | True  |
+    | key                | str               | enthalpy                                | type of property                                                             | True     | True  |
     | type               | str               | min                                     | type of value stored                                                         | True     | True  |
     | value              | Any               | 1.23                                    | value or quantity                                                            | True     |       |
     | unit               | str               | gram                                    | unit for value                                                               | True     |       |
@@ -43,10 +44,10 @@ class Property(UUIDBaseNode):
     ## JSON Representation
     ```json
     {
-       "key":"modulus_shear",
+       "key":"enthalpy",
        "node":["Property"],
        "type":"value",
-       "unit":"GPa",
+       "unit":"J",
        "value":5.0
        "uid":"_:bc3abb68-25b5-4144-aa1b-85d82b7c77e1",
        "uuid":"bc3abb68-25b5-4144-aa1b-85d82b7c77e1",
@@ -75,14 +76,14 @@ class Property(UUIDBaseNode):
         unit: Optional[str] = ""
         uncertainty: Optional[Number] = None
         uncertainty_type: str = ""
-        component: List[Material] = field(default_factory=list)
+        component: List[Union[Material, UIDProxy]] = field(default_factory=list)
         structure: str = ""
         method: str = ""
-        sample_preparation: Optional[Process] = None
-        condition: List[Condition] = field(default_factory=list)
-        data: List[Data] = field(default_factory=list)
-        computation: List[Computation] = field(default_factory=list)
-        citation: List[Citation] = field(default_factory=list)
+        sample_preparation: Optional[Union[Process, UIDProxy]] = None
+        condition: List[Union[Condition, UIDProxy]] = field(default_factory=list)
+        data: List[Union[Data, UIDProxy]] = field(default_factory=list)
+        computation: List[Union[Computation, UIDProxy]] = field(default_factory=list)
+        citation: List[Union[Citation, UIDProxy]] = field(default_factory=list)
         notes: str = ""
 
     _json_attrs: JsonAttributes = JsonAttributes()
@@ -96,14 +97,14 @@ class Property(UUIDBaseNode):
         unit: Union[str, None],
         uncertainty: Optional[Number] = None,
         uncertainty_type: str = "",
-        component: Optional[List[Material]] = None,
+        component: Optional[List[Union[Material, UIDProxy]]] = None,
         structure: str = "",
         method: str = "",
-        sample_preparation: Optional[Process] = None,
-        condition: Optional[List[Condition]] = None,
-        data: Optional[List[Data]] = None,
-        computation: Optional[List[Computation]] = None,
-        citation: Optional[List[Citation]] = None,
+        sample_preparation: Optional[Union[Process, UIDProxy]] = None,
+        condition: Optional[List[Union[Condition, UIDProxy]]] = None,
+        data: Optional[List[Union[Data, UIDProxy]]] = None,
+        computation: Optional[List[Union[Computation, UIDProxy]]] = None,
+        citation: Optional[List[Union[Citation, UIDProxy]]] = None,
         notes: str = "",
         **kwargs
     ):
@@ -147,7 +148,7 @@ class Property(UUIDBaseNode):
         Examples
         --------
         >>> import cript
-        >>> my_property = cript.Property(key="air_flow", type="min", value=1.00, unit="gram")
+        >>> my_property = cript.Property(key="enthalpy", type="min", value=1.00, unit="J")
 
         Returns
         -------
@@ -166,7 +167,7 @@ class Property(UUIDBaseNode):
             citation = []
 
         super().__init__(**kwargs)
-        self._json_attrs = replace(
+        new_json_attrs = replace(
             self._json_attrs,
             key=key,
             type=type,
@@ -184,7 +185,7 @@ class Property(UUIDBaseNode):
             citation=citation,
             notes=notes,
         )
-        self.validate()
+        self._update_json_attrs_if_valid(new_json_attrs)
 
     @property
     @beartype
@@ -195,7 +196,7 @@ class Property(UUIDBaseNode):
         Examples
         --------
         >>> import cript
-        >>> my_property = cript.Property(key="air_flow", type="min", value=1.00, unit="gram")
+        >>> my_property = cript.Property(key="enthalpy", type="min", value=1.00, unit="J")
         >>> my_property.key = "angle_rdist"
 
         Returns
@@ -234,7 +235,7 @@ class Property(UUIDBaseNode):
         Examples
         ---------
         >>> import cript
-        >>> my_property = cript.Property(key="air_flow", type="min", value=1.00, unit="gram")
+        >>> my_property = cript.Property(key="enthalpy", type="min", value=1.00, unit="J")
         >>> my_property.type = "max"
 
         Returns
@@ -283,7 +284,7 @@ class Property(UUIDBaseNode):
         Examples
         ---------
         >>> import cript
-        >>> my_property = cript.Property(key="air_flow", type="min", value=1.00, unit="gram")
+        >>> my_property = cript.Property(key="enthalpy", type="min", value=1.00, unit="J")
         >>> my_property.set_value(new_value=1, new_unit="gram")
 
         Parameters
@@ -343,7 +344,7 @@ class Property(UUIDBaseNode):
         Examples
         --------
         >>> import cript
-        >>> my_property = cript.Property(key="air_flow", type="min", value=1.00, unit="gram")
+        >>> my_property = cript.Property(key="enthalpy", type="min", value=1.00, unit="J")
         >>> my_property.set_uncertainty(new_uncertainty=2, new_uncertainty_type="fwhm")
 
         Returns
@@ -371,15 +372,15 @@ class Property(UUIDBaseNode):
 
     @property
     @beartype
-    def component(self) -> List[Material]:
+    def component(self) -> List[Union[Material, UIDProxy]]:
         """
         list of Materials that the Property relates to
 
         Examples
         ---------
         >>> import cript
-        >>> my_property = cript.Property(key="air_flow", type="min", value=1.00, unit="gram")
-        >>> my_material = cript.Material(name="my material", identifier=[{"bigsmiles": "123456"}])
+        >>> my_property = cript.Property(key="enthalpy", type="min", value=1.00, unit="J")
+        >>> my_material = cript.Material(name="my material", bigsmiles = "123456")
         >>> my_property.component = [my_material]
 
         Returns
@@ -391,7 +392,7 @@ class Property(UUIDBaseNode):
 
     @component.setter
     @beartype
-    def component(self, new_component: List[Material]) -> None:
+    def component(self, new_component: List[Union[Material, UIDProxy]]) -> None:
         """
         set the list of Materials as components for the Property sub-object
 
@@ -416,7 +417,7 @@ class Property(UUIDBaseNode):
         Examples
         --------
         >>> import cript
-        >>> my_property = cript.Property(key="air_flow", type="min", value=1.00, unit="gram")
+        >>> my_property = cript.Property(key="enthalpy", type="min", value=1.00, unit="J")
         >>> my_property.structure = "{[][$][C:1][C:1][$],[$][C:2][C:2]([C:2])[$][]}"
 
         Returns
@@ -455,7 +456,7 @@ class Property(UUIDBaseNode):
         Examples
         --------
         >>> import cript
-        >>> my_property = cript.Property(key="air_flow", type="min", value=1.00, unit="gram")
+        >>> my_property = cript.Property(key="enthalpy", type="min", value=1.00, unit="J")
         >>> my_property.method = "ASTM_D3574_Test_A"
 
         Returns
@@ -485,14 +486,14 @@ class Property(UUIDBaseNode):
 
     @property
     @beartype
-    def sample_preparation(self) -> Union[Process, None]:
+    def sample_preparation(self) -> Union[Process, None, UIDProxy]:
         """
         sample_preparation
 
         Examples
         --------
         >>> import cript
-        >>> my_property = cript.Property(key="air_flow", type="min", value=1.00, unit="gram")
+        >>> my_property = cript.Property(key="enthalpy", type="min", value=1.00, unit="J")
         >>> my_process = cript.Process(name="my process name", type="affinity_pure")
         >>> my_property.sample_preparation = my_process
 
@@ -505,7 +506,7 @@ class Property(UUIDBaseNode):
 
     @sample_preparation.setter
     @beartype
-    def sample_preparation(self, new_sample_preparation: Union[Process, None]) -> None:
+    def sample_preparation(self, new_sample_preparation: Union[Process, None, UIDProxy]) -> None:
         """
         set the sample_preparation for the Property sub-object
 
@@ -523,14 +524,14 @@ class Property(UUIDBaseNode):
 
     @property
     @beartype
-    def condition(self) -> List[Condition]:
+    def condition(self) -> List[Union[Condition, UIDProxy]]:
         """
         list of Conditions under which the property was measured
 
         Examples
         --------
         >>> import cript
-        >>> my_property = cript.Property(key="air_flow", type="min", value=1.00, unit="gram")
+        >>> my_property = cript.Property(key="enthalpy", type="min", value=1.00, unit="J")
         >>> my_condition = cript.Condition(key="atm", type="max", value=1)
         >>> my_property.condition = [my_condition]
 
@@ -543,7 +544,7 @@ class Property(UUIDBaseNode):
 
     @condition.setter
     @beartype
-    def condition(self, new_condition: List[Condition]) -> None:
+    def condition(self, new_condition: List[Union[Condition, UIDProxy]]) -> None:
         """
         set the list of Conditions for this property sub-object
 
@@ -561,14 +562,14 @@ class Property(UUIDBaseNode):
 
     @property
     @beartype
-    def data(self) -> List[Data]:
+    def data(self) -> List[Union[Data, UIDProxy]]:
         """
         List of Data nodes for this Property sub-objects
 
         Examples
         --------
         >>> import cript
-        >>> my_property = cript.Property(key="air_flow", type="min", value=1.00, unit="gram")
+        >>> my_property = cript.Property(key="enthalpy", type="min", value=1.00, unit="J")
         >>> my_file = cript.File(
         ...     name="my file node name",
         ...     source="https://criptapp.org",
@@ -588,7 +589,7 @@ class Property(UUIDBaseNode):
 
     @data.setter
     @beartype
-    def data(self, new_data: List[Data]) -> None:
+    def data(self, new_data: List[Union[Data, UIDProxy]]) -> None:
         """
         set the Data node for the Property sub-object
 
@@ -606,14 +607,14 @@ class Property(UUIDBaseNode):
 
     @property
     @beartype
-    def computation(self) -> List[Computation]:
+    def computation(self) -> List[Union[Computation, UIDProxy]]:
         """
         list of Computation nodes that produced this property
 
         Examples
         --------
         >>> import cript
-        >>> my_property = cript.Property(key="air_flow", type="min", value=1.00, unit="gram")
+        >>> my_property = cript.Property(key="enthalpy", type="min", value=1.00, unit="J")
         >>> my_computation = cript.Computation(name="my computation name", type="analysis")
         >>> my_property.computation = [my_computation]
 
@@ -626,7 +627,7 @@ class Property(UUIDBaseNode):
 
     @computation.setter
     @beartype
-    def computation(self, new_computation: List[Computation]) -> None:
+    def computation(self, new_computation: List[Union[Computation, UIDProxy]]) -> None:
         """
         set the list of Computation nodes that produced this property
 
@@ -644,14 +645,14 @@ class Property(UUIDBaseNode):
 
     @property
     @beartype
-    def citation(self) -> List[Citation]:
+    def citation(self) -> List[Union[Citation, UIDProxy]]:
         """
         list of Citation sub-objects for this Property sub-object
 
         Examples
         --------
         >>> import cript
-        >>> my_property = cript.Property(key="air_flow", type="min", value=1.00, unit="gram")
+        >>> my_property = cript.Property(key="enthalpy", type="min", value=1.00, unit="J")
         >>> title = (
         ...     "Multi-architecture Monte-Carlo (MC) simulation of soft coarse-grained polymeric materials: "
         ...     "Soft coarse grained Monte-Carlo Acceleration (SOMA)"
@@ -680,7 +681,7 @@ class Property(UUIDBaseNode):
 
     @citation.setter
     @beartype
-    def citation(self, new_citation: List[Citation]) -> None:
+    def citation(self, new_citation: List[Union[Citation, UIDProxy]]) -> None:
         """
         set the list of Citation sub-objects for the Property sub-object
 
@@ -705,7 +706,7 @@ class Property(UUIDBaseNode):
         Examples
         --------
         >>> import cript
-        >>> my_property = cript.Property(key="air_flow", type="min", value=1.00, unit="gram")
+        >>> my_property = cript.Property(key="enthalpy", type="min", value=1.00, unit="J")
         >>> my_property.notes = "these are my notes"
 
         Returns

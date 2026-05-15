@@ -18,6 +18,14 @@ on:
       - develop
       - "*"
 
+concurrency:
+  # github.workflow: name of the workflow
+  # github.event.pull_request.number || github.ref: pull request number or branch name if not a pull request
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+
+  # Cancel in-progress runs when a new workflow with the same group name is triggered
+  cancel-in-progress: true
+
 jobs:
   install:
     runs-on: ${{ matrix.os }}
@@ -27,7 +35,7 @@ jobs:
 
       matrix:
         os: [ubuntu-latest, macos-latest]
-        python-version: [3.8, 3.12]
+        python-version: ["3.10", 3.12]
 
     env:
       CRIPT_HOST: https://lb-stage.mycriptapp.org/
